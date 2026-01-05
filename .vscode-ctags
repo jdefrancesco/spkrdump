@@ -1,0 +1,67 @@
+!_TAG_FILE_FORMAT	2	/extended format; --format=1 will not append ;" to lines/
+!_TAG_FILE_SORTED	1	/0=unsorted, 1=sorted, 2=foldcase/
+!_TAG_PROGRAM_AUTHOR	Darren Hiebert	/dhiebert@users.sourceforge.net/
+!_TAG_PROGRAM_NAME	Exuberant Ctags	//
+!_TAG_PROGRAM_URL	http://ctags.sourceforge.net	/official site/
+!_TAG_PROGRAM_VERSION	5.8	//
+CC	Makefile	/^CC      := clang$/;"	m
+CFLAGS	Makefile	/^CFLAGS  := -O2 -Wall -Wextra -Wpedantic$/;"	m
+DRAIN_TIMEOUT_SEC	sysrec.c	/^#define DRAIN_TIMEOUT_SEC /;"	d	file:
+IDLE_USEC	sysrec.c	/^#define IDLE_USEC /;"	d	file:
+LDFLAGS	Makefile	/^LDFLAGS := -framework CoreAudio -framework AudioToolbox -lpthread -lm$/;"	m
+OUT_BITS	sysrec.c	/^#define OUT_BITS /;"	d	file:
+OUT_PATH	sysrec.c	/^#define OUT_PATH /;"	d	file:
+RB_SIZE	sysrec.c	/^#define RB_SIZE /;"	d	file:
+SRC	Makefile	/^SRC     := sysrec.c$/;"	m
+STATS_INTERVAL_SEC	sysrec.c	/^#define STATS_INTERVAL_SEC /;"	d	file:
+TARGET	Makefile	/^TARGET  := sysrec$/;"	m
+TRY_PUSH	sysrec.c	/^    #define TRY_PUSH(/;"	d	file:
+WRITE_CHUNK	sysrec.c	/^#define WRITE_CHUNK /;"	d	file:
+bits	sysrec.c	/^    uint16_t bits;$/;"	m	struct:__anon3	file:
+buf	sysrec.c	/^    uint8_t *buf;$/;"	m	struct:__anon2	file:
+bytes	sysrec.c	/^    uint32_t bytes;$/;"	m	struct:__anon3	file:
+bytes_dropped	sysrec.c	/^    atomic_uint_fast64_t bytes_dropped;$/;"	m	struct:__anon1	file:
+bytes_enqueued	sysrec.c	/^    atomic_uint_fast64_t bytes_enqueued;$/;"	m	struct:__anon1	file:
+bytes_in_from_ca	sysrec.c	/^    atomic_uint_fast64_t bytes_in_from_ca;$/;"	m	struct:__anon1	file:
+bytes_written	sysrec.c	/^    atomic_uint_fast64_t bytes_written;$/;"	m	struct:__anon1	file:
+channels	sysrec.c	/^    uint16_t channels;$/;"	m	struct:__anon3	file:
+create_system_process_tap	sysrec.c	/^static AudioObjectID create_system_process_tap(void) {$/;"	f	file:
+f	sysrec.c	/^    FILE *f;$/;"	m	struct:__anon3	file:
+float_to_s16	sysrec.c	/^static inline int16_t float_to_s16(float x) {$/;"	f	file:
+g_channels	sysrec.c	/^static atomic_uint g_channels    = 2;$/;"	v	file:
+g_log	sysrec.c	/^static os_log_t g_log;$/;"	v	file:
+g_sample_rate	sysrec.c	/^static atomic_uint g_sample_rate = 48000;$/;"	v	file:
+g_stats	sysrec.c	/^static stats_t g_stats;$/;"	v	file:
+get_tap_device_stream_format	sysrec.c	/^static int get_tap_device_stream_format(AudioDeviceID dev, AudioStreamBasicDescription *out_asbd) {$/;"	f	file:
+handle_stop_signal	sysrec.c	/^static void handle_stop_signal(int sig) {$/;"	f	file:
+io_proc	sysrec.c	/^static OSStatus io_proc($/;"	f	file:
+log_info	sysrec.c	/^static void log_info(const char *fmt, ...) {$/;"	f	file:
+log_init	sysrec.c	/^static void log_init(void) {$/;"	f	file:
+main	sysrec.c	/^int main(void) {$/;"	f
+now_ns	sysrec.c	/^static uint64_t now_ns(void) {$/;"	f	file:
+print_stats_line	sysrec.c	/^static void print_stats_line(void) {$/;"	f	file:
+r	sysrec.c	/^    atomic_size_t r;$/;"	m	struct:__anon2	file:
+rb	sysrec.c	/^static ringbuf_t rb;$/;"	v	file:
+rb_available	sysrec.c	/^static inline size_t rb_available(void) {$/;"	f	file:
+rb_discard_all	sysrec.c	/^static inline void rb_discard_all(void) {$/;"	f	file:
+rb_init	sysrec.c	/^static int rb_init(void) {$/;"	f	file:
+rb_occ_last	sysrec.c	/^    atomic_uint_fast64_t rb_occ_last;$/;"	m	struct:__anon1	file:
+rb_occ_max	sysrec.c	/^    atomic_uint_fast64_t rb_occ_max;$/;"	m	struct:__anon1	file:
+rb_occ_min	sysrec.c	/^    atomic_uint_fast64_t rb_occ_min;$/;"	m	struct:__anon1	file:
+rb_read_bytes	sysrec.c	/^static inline size_t rb_read_bytes(uint8_t *dst, size_t maxlen) {$/;"	f	file:
+rb_space	sysrec.c	/^static inline size_t rb_space(void) {$/;"	f	file:
+rb_write_bytes	sysrec.c	/^static inline void rb_write_bytes(const uint8_t *src, size_t len) {$/;"	f	file:
+ringbuf_t	sysrec.c	/^} ringbuf_t;$/;"	t	typeref:struct:__anon2	file:
+running	sysrec.c	/^static atomic_bool running = true;$/;"	v	file:
+sample_rate	sysrec.c	/^    uint32_t sample_rate;$/;"	m	struct:__anon3	file:
+stats_init	sysrec.c	/^static void stats_init(void) {$/;"	f	file:
+stats_occ_sample	sysrec.c	/^static inline void stats_occ_sample(uint64_t occ) {$/;"	f	file:
+stats_t	sysrec.c	/^} stats_t;$/;"	t	typeref:struct:__anon1	file:
+stats_thread	sysrec.c	/^static void *stats_thread(void *arg) {$/;"	f	file:
+tap_device_from_tap	sysrec.c	/^static AudioDeviceID tap_device_from_tap(AudioObjectID tap_id) {$/;"	f	file:
+w	sysrec.c	/^    atomic_size_t w;$/;"	m	struct:__anon2	file:
+wav	sysrec.c	/^static wav_t wav;$/;"	v	file:
+wav_finalize_and_close	sysrec.c	/^static void wav_finalize_and_close(void) {$/;"	f	file:
+wav_open	sysrec.c	/^static int wav_open(const char *path, uint32_t sample_rate, uint16_t channels, uint16_t bits) {$/;"	f	file:
+wav_t	sysrec.c	/^} wav_t;$/;"	t	typeref:struct:__anon3	file:
+writer_thread	sysrec.c	/^static void *writer_thread(void *arg) {$/;"	f	file:

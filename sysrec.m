@@ -54,11 +54,15 @@
 
 static os_log_t g_log;
 
-static void log_init(void) {
+static void 
+log_init(void) 
+{
     g_log = os_log_create("sysrec", "main");
 }
 
-static void log_infof(const char *fmt, ...) {
+static void 
+log_infof(const char *fmt, ...) 
+{
     va_list ap;
     va_start(ap, fmt);
     char buf[768];
@@ -67,14 +71,17 @@ static void log_infof(const char *fmt, ...) {
     os_log_info(g_log, "%{public}s", buf);
 }
 
-static int debug_enabled(void) {
+static int debug_enabled(void) 
+{
     static int cached = -1;
     if (cached != -1) return cached;
     cached = (getenv("SYSREC_DEBUG") != NULL) ? 1 : 0;
     return cached;
 }
 
-static void debugf(const char *fmt, ...) {
+static void 
+debugf(const char *fmt, ...) 
+{
     if (!debug_enabled()) return;
     va_list ap;
     va_start(ap, fmt);
@@ -86,7 +93,9 @@ static void debugf(const char *fmt, ...) {
 
 
 
-static uint64_t now_ns(void) {
+static uint64_t 
+now_ns(void) 
+{
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
@@ -108,7 +117,9 @@ typedef struct {
 static stats_t g_stats;
 static atomic_bool g_seen_nonzero;
 
-static void stats_init(void) {
+static void 
+stats_init(void) 
+{
     atomic_store(&g_stats.bytes_in_from_ca, 0);
     atomic_store(&g_stats.bytes_enqueued,   0);
     atomic_store(&g_stats.bytes_dropped,    0);
@@ -121,7 +132,9 @@ static void stats_init(void) {
     atomic_store(&g_seen_nonzero, false);
 }
 
-static inline void stats_occ_sample(uint64_t occ) {
+static inline void 
+stats_occ_sample(uint64_t occ) 
+{
     atomic_store_explicit(&g_stats.rb_occ_last, occ, memory_order_relaxed);
 
     uint64_t cur_min = atomic_load_explicit(&g_stats.rb_occ_min, memory_order_relaxed);
@@ -145,7 +158,9 @@ typedef struct {
 
 static ringbuf_t rb;
 
-static int rb_init(void) {
+static int 
+rb_init(void)
+{
     rb.buf = (uint8_t *)malloc(RB_SIZE);
     if (!rb.buf) return -1;
     atomic_store(&rb.w, 0);
@@ -153,17 +168,24 @@ static int rb_init(void) {
     return 0;
 }
 
-static inline size_t rb_available(void) {
+static inline size_t 
+rb_available(void) 
+{
     size_t w = atomic_load_explicit(&rb.w, memory_order_acquire);
     size_t r = atomic_load_explicit(&rb.r, memory_order_acquire);
     return (w + RB_SIZE - r) % RB_SIZE;
 }
 
-static inline size_t rb_space(void) {
+static inline size_t 
+rb_space(void) 
+{
     return RB_SIZE - rb_available() - 1; /* leave 1 byte empty */
 }
 
-static inline void rb_write_bytes(const uint8_t *src, size_t len) {
+static inline void 
+rb_write_bytes(const uint8_t *src, size_t len) 
+{
+
     size_t w = atomic_load_explicit(&rb.w, memory_order_relaxed);
 
     size_t first = RB_SIZE - w;
@@ -180,7 +202,9 @@ static inline void rb_write_bytes(const uint8_t *src, size_t len) {
     atomic_store_explicit(&rb.w, w, memory_order_release);
 }
 
-static inline size_t rb_read_bytes(uint8_t *dst, size_t maxlen) {
+static inline size_t 
+rb_read_bytes(uint8_t *dst, size_t maxlen) 
+{
     size_t r = atomic_load_explicit(&rb.r, memory_order_relaxed);
     size_t w = atomic_load_explicit(&rb.w, memory_order_acquire);
 
@@ -204,7 +228,9 @@ static inline size_t rb_read_bytes(uint8_t *dst, size_t maxlen) {
     return n;
 }
 
-static inline void rb_discard_all(void) {
+static inline void 
+rb_discard_all(void) 
+{
     size_t w = atomic_load_explicit(&rb.w, memory_order_relaxed);
     atomic_store_explicit(&rb.r, w, memory_order_relaxed);
 }
@@ -258,7 +284,9 @@ static int wav_open(const char *path, uint32_t sample_rate, uint16_t channels, u
     return 0;
 }
 
-static void wav_finalize_and_close(void) {
+static void 
+wav_finalize_and_close(void) 
+{
     if (!wav.f) return;
 
     fseek(wav.f, 4, SEEK_SET);
@@ -285,14 +313,17 @@ static input_format_t g_infmt;
 
 static atomic_bool running = true;
 
-static void handle_stop_signal(int sig) {
+static void 
+handle_stop_signal(int sig) 
+{
     (void)sig;
     atomic_store_explicit(&running, false, memory_order_release);
 }
 
 
 
-static inline int16_t float_to_s16(float x) {
+static inline int16_t 
+float_to_s16(float x) {
     if (x > 1.0f)  x = 1.0f;
     if (x < -1.0f) x = -1.0f;
     int v = (int)lrintf(x * 32767.0f);
@@ -301,7 +332,10 @@ static inline int16_t float_to_s16(float x) {
     return (int16_t)v;
 }
 
-static int get_tap_format(AudioObjectID tap, AudioStreamBasicDescription *out_asbd) {
+static int 
+get_tap_format(AudioObjectID tap, AudioStreamBasicDescription *out_asbd) 
+{
+
     UInt32 sz = (UInt32)sizeof(*out_asbd);
     AudioObjectPropertyAddress addr = {
         .mSelector = kAudioTapPropertyFormat,
@@ -312,7 +346,9 @@ static int get_tap_format(AudioObjectID tap, AudioStreamBasicDescription *out_as
     return (st == noErr) ? 0 : -1;
 }
 
-static CFStringRef copy_tap_uid(AudioObjectID tap) {
+static CFStringRef 
+copy_tap_uid(AudioObjectID tap) 
+{
     CFStringRef uid = NULL;
     UInt32 sz = (UInt32)sizeof(uid);
     AudioObjectPropertyAddress addr = {
@@ -330,9 +366,11 @@ static CFStringRef copy_tap_uid(AudioObjectID tap) {
 
 #define CHK(call) do { OSStatus _s = (call); if (_s != noErr) { err = _s; goto cleanup; } } while (0)
 
-static OSStatus create_global_tap_and_aggregate(AudioObjectID *outTap,
+static OSStatus 
+create_global_tap_and_aggregate(AudioObjectID *outTap,
                                                 AudioObjectID *outAgg,
-                                                AudioStreamBasicDescription *outTapASBD) {
+                                                AudioStreamBasicDescription *outTapASBD) 
+{
     OSStatus err = noErr;
     AudioObjectID tap = kAudioObjectUnknown;
     AudioObjectID agg = kAudioObjectUnknown;
@@ -450,12 +488,13 @@ cleanup:
 */
 
 static OSStatus io_proc(AudioDeviceID inDevice,
-                        const AudioTimeStamp *inNow,
-                        const AudioBufferList *inInputData,
-                        const AudioTimeStamp *inInputTime,
-                        AudioBufferList *outOutputData,
-                        const AudioTimeStamp *inOutputTime,
-                        void *inClientData) {
+    const AudioTimeStamp *inNow,
+    const AudioBufferList *inInputData,
+    const AudioTimeStamp *inInputTime,
+    AudioBufferList *outOutputData,
+    const AudioTimeStamp *inOutputTime,
+    void *inClientData) 
+{
     (void)inDevice; (void)inNow; (void)inInputTime; (void)outOutputData; (void)inOutputTime; (void)inClientData;
 
     if (!inInputData || inInputData->mNumberBuffers == 0) return noErr;
@@ -586,7 +625,9 @@ static OSStatus io_proc(AudioDeviceID inDevice,
 
 
 // Writer thread
-static void *writer_thread(void *arg) {
+static void *
+writer_thread(void *arg) 
+{
     (void)arg;
     uint8_t *tmp = (uint8_t *)malloc(WRITE_CHUNK);
     if (!tmp) return NULL;
@@ -608,7 +649,9 @@ static void *writer_thread(void *arg) {
 
 
 // Stats thread
-static void print_stats_line(void) {
+static void
+print_stats_line(void) 
+{
     uint64_t in_ca   = atomic_load(&g_stats.bytes_in_from_ca);
     uint64_t enq     = atomic_load(&g_stats.bytes_enqueued);
     uint64_t drop    = atomic_load(&g_stats.bytes_dropped);
@@ -653,7 +696,9 @@ static void print_stats_line(void) {
     }
 }
 
-static void *stats_thread(void *arg) {
+static void *
+stats_thread(void *arg)
+{
     (void)arg;
     while (atomic_load_explicit(&running, memory_order_acquire)) {
         sleep(STATS_INTERVAL_SEC);
@@ -665,7 +710,8 @@ static void *stats_thread(void *arg) {
 
 
 
-int main(void) {
+int main(void) 
+{
     log_init();
     stats_init();
 

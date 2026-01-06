@@ -5,6 +5,11 @@ LDFLAGS := -framework Foundation -framework CoreAudio -framework AudioToolbox -l
 TARGET  := sysrec
 SRC     := sysrec.m
 
+APP     := SysRec.app
+APP_BIN := $(APP)/Contents/MacOS/$(TARGET)
+APP_PLIST_SRC := SysRec-Info.plist
+APP_PLIST := $(APP)/Contents/Info.plist
+
 all: $(TARGET)
 
 $(TARGET): $(SRC)
@@ -12,5 +17,14 @@ $(TARGET): $(SRC)
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(APP)
 
-.PHONY: all clean
+app: $(TARGET) $(APP_PLIST_SRC)
+	rm -rf $(APP)
+	mkdir -p $(APP)/Contents/MacOS
+	cp $(TARGET) $(APP_BIN)
+	cp $(APP_PLIST_SRC) $(APP_PLIST)
+	codesign -s - -f --timestamp=none $(APP)
+	codesign -vvv --deep --strict $(APP)
+
+.PHONY: all clean app

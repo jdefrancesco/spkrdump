@@ -67,6 +67,23 @@ static void log_infof(const char *fmt, ...) {
     os_log_info(g_log, "%{public}s", buf);
 }
 
+static int debug_enabled(void) {
+    static int cached = -1;
+    if (cached != -1) return cached;
+    cached = (getenv("SYSREC_DEBUG") != NULL) ? 1 : 0;
+    return cached;
+}
+
+static void debugf(const char *fmt, ...) {
+    if (!debug_enabled()) return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fputc('\n', stderr);
+    fflush(stderr);
+}
+
 
 
 static uint64_t now_ns(void) {
@@ -89,6 +106,7 @@ typedef struct {
 } stats_t;
 
 static stats_t g_stats;
+static atomic_bool g_seen_nonzero;
 
 static void stats_init(void) {
     atomic_store(&g_stats.bytes_in_from_ca, 0);
@@ -99,6 +117,8 @@ static void stats_init(void) {
     atomic_store(&g_stats.rb_occ_last, 0);
     atomic_store(&g_stats.rb_occ_min, (uint64_t)RB_SIZE);
     atomic_store(&g_stats.rb_occ_max, 0);
+
+    atomic_store(&g_seen_nonzero, false);
 }
 
 static inline void stats_occ_sample(uint64_t occ) {
@@ -292,6 +312,18 @@ static int get_tap_format(AudioObjectID tap, AudioStreamBasicDescription *out_as
     return (st == noErr) ? 0 : -1;
 }
 
+static CFStringRef copy_tap_uid(AudioObjectID tap) {
+    CFStringRef uid = NULL;
+    UInt32 sz = (UInt32)sizeof(uid);
+    AudioObjectPropertyAddress addr = {
+        .mSelector = kAudioTapPropertyUID,
+        .mScope    = kAudioObjectPropertyScopeGlobal,
+        .mElement  = kAudioObjectPropertyElementMain
+    };
+    OSStatus st = AudioObjectGetPropertyData(tap, &addr, 0, NULL, &sz, &uid);
+    return (st == noErr) ? uid : NULL; /* caller releases */
+}
+
 
 //   Core Audio Tap and  Aggregate Device creation
 
@@ -305,11 +337,19 @@ static OSStatus create_global_tap_and_aggregate(AudioObjectID *outTap,
     AudioObjectID tap = kAudioObjectUnknown;
     AudioObjectID agg = kAudioObjectUnknown;
 
+    CFMutableDictionaryRef tapEntry = NULL;
+    CFArrayRef taps = NULL;
+    CFMutableDictionaryRef props = NULL;
+    CFNumberRef oneNum = NULL;
+
     @autoreleasepool {
+        debugf("creating tap description...");
         NSArray<NSNumber*> *processes = @[]; /* empty list */
         /* “Stereo global tap excluding processes list” pattern used by common examples  [oai_citation:2‡Gist](https://gist.github.com/sudara/34f00efad69a7e8ceafa078ea0f76f6f) */
         CATapDescription *tapDesc = [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:processes];
         if (!tapDesc) { err = -1; goto cleanup; }
+
+        debugf("tap description created");
 
         [tapDesc setMuteBehavior:CATapUnmuted];
         [tapDesc setName:@"sysrec tap"];
@@ -318,32 +358,78 @@ static OSStatus create_global_tap_and_aggregate(AudioObjectID *outTap,
 
         CHK(AudioHardwareCreateProcessTap(tapDesc, &tap)); /* Apple-documented entrypoint  [oai_citation:3‡Apple Developer](https://developer.apple.com/documentation/CoreAudio/capturing-system-audio-with-core-audio-taps?utm_source=chatgpt.com) */
 
+        debugf("process tap created (id=%u)", (unsigned)tap);
+
         AudioStreamBasicDescription tapASBD;
         memset(&tapASBD, 0, sizeof(tapASBD));
         if (get_tap_format(tap, &tapASBD) != 0) { err = -2; goto cleanup; }
+
+         debugf("tap format: sr=%.0f ch=%u flags=0x%08x bpf=%u bpp=%u",
+             tapASBD.mSampleRate,
+             (unsigned)tapASBD.mChannelsPerFrame,
+             (unsigned)tapASBD.mFormatFlags,
+             (unsigned)tapASBD.mBytesPerFrame,
+             (unsigned)tapASBD.mBitsPerChannel);
 
         /* Unique aggregate UID to avoid “already exists” OSStatus seen in examples  [oai_citation:4‡Gist](https://gist.github.com/sudara/34f00efad69a7e8ceafa078ea0f76f6f) */
         NSString *uid = [NSString stringWithFormat:@"com.local.sysrec.agg.%d.%llu",
                          getpid(), (unsigned long long)now_ns()];
 
-        NSString *tapUID = [[tapDesc UUID] UUIDString];
+        CFStringRef tapUID = copy_tap_uid(tap);
 
-        NSArray<NSDictionary*> *taps = @[
-            @{
-                @kAudioSubTapUIDKey : (NSString *)tapUID,
-                @kAudioSubTapDriftCompensationKey : @YES
-            }
-        ];
+        debugf("building aggregate device dictionary...");
 
-        NSDictionary *props = @{
-            @kAudioAggregateDeviceNameKey : @"sysrec aggregate",
-            @kAudioAggregateDeviceUIDKey  : uid,
-            @kAudioAggregateDeviceTapListKey : taps,
-            @kAudioAggregateDeviceTapAutoStartKey : @NO,
-            @kAudioAggregateDeviceIsPrivateKey : @YES
-        };
+        debugf("tap UID CFString: %s", tapUID ? [(__bridge NSString *)tapUID UTF8String] : "(null)");
+        if (!tapUID) { err = -4; goto cleanup; }
 
-        CHK(AudioHardwareCreateAggregateDevice((CFDictionaryRef)props, &agg)); /* tap as input like a mic  [oai_citation:5‡Gist](https://gist.github.com/sudara/34f00efad69a7e8ceafa078ea0f76f6f) */
+        /*
+           IMPORTANT: The kAudioAggregateDevice*Key and kAudioSubTap*Key values in AudioHardware.h
+           are C-string macros (e.g. "name", "uid"), not CFString objects.
+           We must wrap them with CFSTR(...) before using them as CFDictionary keys.
+        */
+        int32_t one = 1;
+        oneNum = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, &one);
+        if (!oneNum) { err = -3; goto cleanup; }
+
+        tapEntry = CFDictionaryCreateMutable(kCFAllocatorDefault,
+                                             0,
+                                             &kCFTypeDictionaryKeyCallBacks,
+                                             &kCFTypeDictionaryValueCallBacks);
+        if (!tapEntry) { err = -5; goto cleanup; }
+        debugf("tap entry dict created");
+
+        CFDictionarySetValue(tapEntry, CFSTR(kAudioSubTapUIDKey), tapUID);
+        debugf("tap entry UID set");
+        CFDictionarySetValue(tapEntry, CFSTR(kAudioSubTapDriftCompensationKey), oneNum);
+
+        const void *tapEntries[1] = { tapEntry };
+        taps = CFArrayCreate(kCFAllocatorDefault, tapEntries, 1, &kCFTypeArrayCallBacks);
+        if (!taps) { err = -6; goto cleanup; }
+        debugf("tap list array created");
+
+        props = CFDictionaryCreateMutable(kCFAllocatorDefault,
+                                          0,
+                                          &kCFTypeDictionaryKeyCallBacks,
+                                          &kCFTypeDictionaryValueCallBacks);
+        if (!props) { err = -7; goto cleanup; }
+        debugf("props dict created");
+
+        CFDictionarySetValue(props, CFSTR(kAudioAggregateDeviceNameKey), CFSTR("sysrec aggregate"));
+        CFDictionarySetValue(props, CFSTR(kAudioAggregateDeviceUIDKey), (__bridge CFStringRef)uid);
+        CFDictionarySetValue(props, CFSTR(kAudioAggregateDeviceTapListKey), taps);
+        CFDictionarySetValue(props, CFSTR(kAudioAggregateDeviceTapAutoStartKey), oneNum);
+        CFDictionarySetValue(props, CFSTR(kAudioAggregateDeviceIsPrivateKey), oneNum);
+
+        debugf("creating aggregate device...");
+
+        CHK(AudioHardwareCreateAggregateDevice(props, &agg)); /* tap as input like a mic */
+
+        debugf("aggregate device created (id=%u)", (unsigned)agg);
+
+        if (tapUID) {
+            CFRelease(tapUID);
+            tapUID = NULL;
+        }
 
         *outTap = tap;
         *outAgg = agg;
@@ -351,6 +437,10 @@ static OSStatus create_global_tap_and_aggregate(AudioObjectID *outTap,
     }
 
 cleanup:
+    if (props) CFRelease(props);
+    if (taps) CFRelease(taps);
+    if (tapEntry) CFRelease(tapEntry);
+    if (oneNum) CFRelease(oneNum);
     return err;
 }
 
@@ -464,7 +554,12 @@ static OSStatus io_proc(AudioDeviceID inDevice,
 
                 size_t base = idx * (ch ? ch : 1);
                 for (size_t s = 0; s < samples; s++) {
-                    out_s16[s] = float_to_s16(pf[base + s]);
+                    float v = pf[base + s];
+                    int16_t sv = float_to_s16(v);
+                    out_s16[s] = sv;
+                    if (sv != 0) {
+                        atomic_store_explicit(&g_seen_nonzero, true, memory_order_relaxed);
+                    }
                 }
 
                 TRY_PUSH(out_s16, samples * sizeof(int16_t));
@@ -527,14 +622,17 @@ static void print_stats_line(void) {
     uint32_t ch = atomic_load(&g_infmt.channels);
     uint32_t bytes_per_sec = (sr && ch) ? (sr * ch * (OUT_BITS / 8)) : 1;
 
+    int nonzero = atomic_load_explicit(&g_seen_nonzero, memory_order_relaxed) ? 1 : 0;
+
     double dropped_sec = (double)drop / (double)bytes_per_sec;
     double written_sec = (double)written / (double)bytes_per_sec;
 
-    log_infof("stats: in_ca=%lluB enq=%lluB drop=%lluB (%.3fs) written=%lluB (%.3fs) rb_occ(last/min/max)=%llu/%llu/%llu",
+    log_infof("stats: in_ca=%lluB enq=%lluB drop=%lluB (%.3fs) written=%lluB (%.3fs) nonzero=%s rb_occ(last/min/max)=%llu/%llu/%llu",
               (unsigned long long)in_ca,
               (unsigned long long)enq,
               (unsigned long long)drop, dropped_sec,
               (unsigned long long)written, written_sec,
+              nonzero ? "yes" : "no",
               (unsigned long long)occ_last,
               (unsigned long long)occ_min,
               (unsigned long long)occ_max);
@@ -555,6 +653,15 @@ static void *stats_thread(void *arg) {
 int main(void) {
     log_init();
     stats_init();
+
+    @autoreleasepool {
+        NSString *usage = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSAudioCaptureUsageDescription"];
+        if (!usage || usage.length == 0) {
+            const char *msg = "warning: NSAudioCaptureUsageDescription not found in Info.plist; system audio tap capture may be denied and produce silence. Build/run via the provided .app bundle (make app) to get the permission prompt.";
+            log_infof("%s", msg);
+            fprintf(stderr, "%s\n", msg);
+        }
+    }
 
     /* signals for clean shutdown */
     struct sigaction sa;

@@ -1,4 +1,4 @@
-# sysrec
+# spkrdump
 
 Record “what’s playing on the speakers” (system output) on modern macOS using **Core Audio process taps** and write it to a **WAV** file.
 
@@ -12,7 +12,7 @@ Record “what’s playing on the speakers” (system output) on modern macOS us
 make
 ```
 
-This builds the `sysrec` binary.
+This builds the `spkrdump` binary.
 
 ## Run
 
@@ -26,7 +26,7 @@ This repo includes a minimal app bundle target:
 
 ```sh
 make app
-./SysRec.app/Contents/MacOS/sysrec
+./SpkrDump.app/Contents/MacOS/spkrdump
 ```
 
 It writes `/tmp/system.wav`. Stop with `Ctrl-C`.
@@ -34,7 +34,7 @@ It writes `/tmp/system.wav`. Stop with `Ctrl-C`.
 ### CLI binary (may produce silence if not permitted)
 
 ```sh
-./sysrec
+./spkrdump
 ```
 
 If you run this outside an app bundle and macOS hasn’t granted permission, the file can be
@@ -45,7 +45,7 @@ all zeros (silence). The program prints a warning in this case.
 Enable extra stderr debug output and terminal-visible stats:
 
 ```sh
-SYSREC_DEBUG=1 ./SysRec.app/Contents/MacOS/sysrec
+spkrdump_DEBUG=1 ./SpkrDump.app/Contents/MacOS/spkrdump
 ```
 
 What you get:
@@ -62,7 +62,7 @@ Note: normal logs use `os_log`, which goes to **Unified Logging**, not your term
 You can stream them with:
 
 ```sh
-log stream --style compact --predicate 'subsystem == "sysrec" AND category == "main"'
+log stream --style compact --predicate 'subsystem == "spkrdump" AND category == "main"'
 ```
 
 ## How It Works
@@ -116,7 +116,7 @@ Most common causes:
   - Use the app bundle flow:
     ```sh
     make app
-    ./SysRec.app/Contents/MacOS/sysrec
+    ./SpkrDump.app/Contents/MacOS/spkrdump
     ```
   - macOS should prompt the first time. If you denied it previously, reset permissions in
     System Settings → Privacy & Security.
@@ -130,7 +130,7 @@ Most common causes:
 ### I don’t see stats in my terminal
 
 - `os_log` output goes to Unified Logging.
-- For terminal stats, run with `SYSREC_DEBUG=1`.
+- For terminal stats, run with `SPKRDUMP_DEBUG=1`.
 
 ### Stats show `in_ca>0` but `nonzero=no`
 
@@ -140,7 +140,7 @@ thing to verify.
 
 ## Files
 
-- `sysrec.m` — implementation
+- `spkrdump.m` — implementation
 - `Makefile` — build + `make app` bundle
-- `SysRec-Info.plist` — contains `NSAudioCaptureUsageDescription`
+- `spkrdump-Info.plist` — contains `NSAudioCaptureUsageDescription`
 - `sign.zsh` — ad-hoc codesign helper (optional)

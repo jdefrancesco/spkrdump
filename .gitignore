@@ -1,5 +1,5 @@
 .DS_Store
 # Binary
-sysrec
+spkrdump
 # Bundle
-SysRec.app
+SpkrDump.app

@@ -2,5 +2,5 @@
 
 set -xeu
 
-codesign -s - -f --timestamp=none ./sysrec
-codesign -vvv --deep --strict ./sysrec
+codesign -s - -f --timestamp=none ./spkrdump
+codesign -vvv --deep --strict ./spkrdump

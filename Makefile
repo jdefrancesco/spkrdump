@@ -2,12 +2,12 @@ CC      := clang
 CFLAGS  := -O2 -Wall -Wextra -Wpedantic
 LDFLAGS := -framework Foundation -framework CoreAudio -framework AudioToolbox -lpthread -lm
 
-TARGET  := sysrec
-SRC     := sysrec.m
+TARGET  := spkrdump
+SRC     := spkrdump.m
 
-APP     := SysRec.app
+APP     := SpkrDump.app
 APP_BIN := $(APP)/Contents/MacOS/$(TARGET)
-APP_PLIST_SRC := SysRec-Info.plist
+APP_PLIST_SRC := spkrdump-Info.plist
 APP_PLIST := $(APP)/Contents/Info.plist
 
 all: $(TARGET)

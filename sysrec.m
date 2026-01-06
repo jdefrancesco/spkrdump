@@ -636,6 +636,21 @@ static void print_stats_line(void) {
               (unsigned long long)occ_last,
               (unsigned long long)occ_min,
               (unsigned long long)occ_max);
+
+    /* os_log goes to Unified Logging; mirror to stderr when debugging in a terminal. */
+    if (debug_enabled()) {
+        fprintf(stderr,
+                "stats: in_ca=%lluB enq=%lluB drop=%lluB (%.3fs) written=%lluB (%.3fs) nonzero=%s rb_occ(last/min/max)=%llu/%llu/%llu\n",
+                (unsigned long long)in_ca,
+                (unsigned long long)enq,
+                (unsigned long long)drop, dropped_sec,
+                (unsigned long long)written, written_sec,
+                nonzero ? "yes" : "no",
+                (unsigned long long)occ_last,
+                (unsigned long long)occ_min,
+                (unsigned long long)occ_max);
+        fflush(stderr);
+    }
 }
 
 static void *stats_thread(void *arg) {
